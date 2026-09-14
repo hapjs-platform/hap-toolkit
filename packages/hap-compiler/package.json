@@ -22,6 +22,9 @@
     "lib/**/*.js"
   ],
   "dependencies": {
+    "@babel/generator": "^7.21.0",
+    "@babel/parser": "^7.21.0",
+    "@babel/traverse": "^7.21.0",
     "@hap-toolkit/shared-utils": "2.0.9-beta.1",
     "@jayfate/path": "^0.0.13",
     "css": "^2.2.4",
