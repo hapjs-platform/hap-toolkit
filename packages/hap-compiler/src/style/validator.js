@@ -211,7 +211,7 @@ const REGEXP_COLOR_HSL = /^hsl\(\s*(\d+)\s*,\s*(\d+%)\s*,\s*(\d+%)\s*\)$/
 const REGEXP_COLOR_HSLA = /^hsla\(\s*(\d+)\s*,\s*(\d+%)\s*,\s*(\d+%)\s*,\s*(\d*\.?\d+)\s*\)$/
 const REGEXP_COLOR_VAR = /^var\(\s*--[^\r\n\t\f\v]+\)$/
 const REGEXP_ARRAYCOLORSTOP =
-  /(rgba|rgb)\([0-9,.\spx%]+\)\s?[0-9-+pxdp%]*|[#]?\w+\s?[0-9+-\spxdp%]*/gi
+  /(rgba|rgb)\([0-9,.\spx%]+\)\s?[0-9.\-+pxdp%]*|[#]?\w+\s?[0-9+.\-\spxdp%]*/gi
 const REGEXP_ARRAYCOLOR = /(?:.+?\s(?=[#a-zA-Z]))|.+/g
 const REGEXP_INT = /^[-+]?[0-9]+$/
 const REGEXP_URL = /^url\(\s*(['"]?)\s*([^'"()]+?)\s*\1\s*\)$/
@@ -2015,7 +2015,7 @@ const validator = {
 
       items.forEach((it, index) => {
         // 匹配stop部分
-        const arrstop = it.match(/[\s]+[-+0-9]+(px|%|dp)?$/)
+        const arrstop = it.match(/[\s]+[-+]?[0-9]*\.?[0-9]+(px|%|dp)?$/)
         // 存放color与stop校验后的值
         const groupvalue = []
 
