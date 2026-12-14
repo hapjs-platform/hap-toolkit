@@ -181,9 +181,6 @@ function compileGetterBabel(exp) {
   if (code.charAt(code.length - 1) === ';') {
     code = code.slice(0, -1)
   }
-  if (code.charAt(0) === '(' && code.charAt(code.length - 1) === ')') {
-    code = code.slice(1, -1)
-  }
   code = restoreReservedKeywords(code, escaped.replacements)
   return code
 }
