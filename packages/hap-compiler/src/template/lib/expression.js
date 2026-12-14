@@ -193,6 +193,14 @@ function hasSlashOutsideStrings(exp) {
   return stripped.indexOf('/') !== -1
 }
 
+/**
+ * 检测表达式中是否包含模板字符串插值 ${}
+ * 旧正则方案按单个插值切分模板字符串，多个插值时会丢失 this 绑定
+ */
+function hasTemplateInterpolation(exp) {
+  return exp.indexOf('${') !== -1
+}
+
 // ---- 旧正则方案 ----
 
 /**
@@ -293,7 +301,8 @@ function parseExpression(exp) {
   }
 
   // 表达式在字符串外含 / 时，使用 Babel AST 方案避免除法与正则混淆
-  if (hasSlashOutsideStrings(exp)) {
+  // 含模板字符串插值时同样使用 Babel AST 方案，避免旧正则方案拆分模板字符串出错
+  if (hasSlashOutsideStrings(exp) || hasTemplateInterpolation(exp)) {
     return compileGetterBabel(exp)
   }
 

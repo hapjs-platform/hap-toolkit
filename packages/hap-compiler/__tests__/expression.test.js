@@ -13,6 +13,9 @@ const scope = {
   d: 2,
   e: 0,
   s: 'a/b/c',
+  html: '<b>x</b>',
+  nul: null,
+  undef: undefined,
   list: [1, 2, 3, 4],
   obj: { v: 8, k: 2 },
   fixed: (v, n) => Number(v).toFixed(n),
@@ -27,6 +30,11 @@ const D = '$'
  * 执行模板编译产物，返回渲染结果
  */
 const render = (exp) => transExpr('{{' + exp + '}}', true, false, false).call(scope)
+
+/**
+ * 渲染一段完整的模板文本
+ */
+const renderText = (text) => transExpr(text, true, false, false).call(scope)
 
 describe('表达式编译', () => {
   describe('括号', () => {
@@ -186,6 +194,137 @@ describe('表达式编译', () => {
       expect(parseExpression(tpl('~{a}'))).toBe(tpl('~{this.a}'))
       expect(parseExpression("'" + D + '{' + "' + a")).toBe("'" + D + '{' + "'+this.a")
       expect(parseExpression('"' + D + '{a}" + b')).toBe('"' + D + '{a}"+this.b')
+    })
+  })
+
+  describe('插值用法', () => {
+    describe('单插值', () => {
+      it('渲染各类型的数据', () => {
+        expect(render('s')).toBe('a/b/c')
+        expect(render('nul')).toBe(null)
+        expect(render('undef')).toBe(undefined)
+        expect(render('list')).toEqual([1, 2, 3, 4])
+        expect(render('obj')).toEqual({ v: 8, k: 2 })
+        expect(render('true')).toBe(true)
+        expect(render('false')).toBe(false)
+        expect(render('123')).toBe(123)
+        expect(render('1.5')).toBe(1.5)
+      })
+
+      it('忽略表达式两侧的空白', () => {
+        expect(renderText('{{ a }}')).toBe(6)
+        expect(renderText('{{  a  }}')).toBe(6)
+        expect(renderText('{{\ta\n}}')).toBe(6)
+      })
+
+      it('单插值时结果保持原类型，不转为字符串', () => {
+        expect(typeof render('a')).toBe('number')
+        expect(typeof renderText('{{a}} {{b}}')).toBe('string')
+      })
+    })
+
+    describe('多插值与文本混排', () => {
+      it('相邻插值之间做字符串拼接', () => {
+        expect(renderText('{{a}}{{b}}')).toBe('64')
+        expect(renderText('{{a}}{{b}}{{c}}{{d}}')).toBe('6432')
+      })
+
+      it('插值与静态文本混排', () => {
+        expect(renderText('x{{a}}y')).toBe('x6y')
+        expect(renderText('{{a}} {{b}}')).toBe('6 4')
+        expect(renderText('{{a}}-{{b}}')).toBe('6-4')
+        expect(renderText('a{{b}}c{{d}}e')).toBe('a4c2e')
+      })
+
+      it('保留静态文本中的空白', () => {
+        expect(renderText(' prefix {{a}} suffix ')).toBe('prefix 6 suffix')
+      })
+
+      it('多余的右花括号作为静态文本保留', () => {
+        expect(renderText('{{a}}}}')).toBe('6}}')
+        expect(renderText('{{a}} {{')).toBe('6 {{')
+        expect(renderText('}}{{a}}')).toBe('}}6')
+      })
+
+      it('保留文本中间的空白，仅压缩开头的连续空白', () => {
+        expect(renderText('a    {{b}}')).toBe('a    4')
+        expect(renderText('{{a}}    b')).toBe('6    b')
+        expect(renderText('  {{a}} x')).toBe('6 x')
+      })
+    })
+
+    describe('三重大括号与单次绑定', () => {
+      it('三重大括号按原样输出内容', () => {
+        expect(renderText('{{{html}}}')).toBe('<b>x</b>')
+        expect(renderText('{{{a}}}')).toBe(6)
+      })
+
+      it('以 * 开头表示单次绑定，* 不参与表达式', () => {
+        expect(renderText('{{*a}}')).toBe(6)
+        expect(renderText('{{* a}}')).toBe(6)
+      })
+
+      it('括号数量不匹配时报编译错误', () => {
+        expect(() => renderText('{{{{a}}}}')).toThrow()
+        expect(() => renderText('{{{a}}{{b}}}')).toThrow()
+      })
+    })
+
+    describe('空表达式', () => {
+      it('{{}} 不含表达式，按纯文本处理', () => {
+        expect(typeof transExpr('{{}}', true, false, false)).toBe('string')
+        expect(transExpr('{{}}', true, false, false)).toBe('{{}}')
+      })
+
+      it('{{ }} 是空表达式，渲染为 undefined', () => {
+        expect(renderText('{{ }}')).toBe(undefined)
+      })
+    })
+
+    describe('纯文本', () => {
+      it('不含插值的文本原样返回，不生成函数', () => {
+        expect(transExpr('plain text', true, false, false)).toBe('plain text')
+        expect(transExpr('{a}', true, false, false)).toBe('{a}')
+        expect(transExpr('a { b } c', true, false, false)).toBe('a { b } c')
+      })
+    })
+
+    describe('过滤器', () => {
+      it('单个过滤器', () => {
+        expect(renderText('{{a | fixed}}')).toBe('6')
+        expect(renderText('{{a | fixed(2)}}')).toBe('6.00')
+      })
+
+      it('过滤器链式调用', () => {
+        expect(renderText('{{ a | fixed(1) | pct }}')).toBe('600%')
+      })
+
+      it('过滤器与静态文本混排', () => {
+        expect(renderText('x{{a|fixed}}y')).toBe('x6y')
+      })
+    })
+
+    describe('编译模式', () => {
+      it('默认模式 toFunc 为 true 时返回可执行的函数', () => {
+        expect(typeof transExpr('{{a}}', true, false, false)).toBe('function')
+      })
+
+      it('默认模式 toFunc 为 false 时返回表达式源码', () => {
+        expect(transExpr('{{a}}', false, false, false)).toBe('this.a')
+        expect(transExpr('x{{a}}y', false, false, false)).toBe("'' + 'x' + (this.a) + 'y'")
+      })
+
+      it('新卡模式返回函数源码字符串，不做 eval', () => {
+        expect(transExpr('{{a}}', true, false, true)).toBe('function () {return this.a}')
+        expect(transExpr('x{{a}}y', true, false, true)).toBe(
+          "function () {return '' + 'x' + (this.a) + 'y'}"
+        )
+      })
+
+      it('lite 卡模式下模板原样返回，不做编译', () => {
+        expect(transExpr('{{a}}', true, true, false)).toBe('{{a}}')
+        expect(transExpr('x{{a}}y', true, true, false)).toBe('x{{a}}y')
+      })
     })
   })
 })
