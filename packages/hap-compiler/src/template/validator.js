@@ -1943,13 +1943,14 @@ function checkFor(value, output, locationInfo, options) {
     let val
     const inMatch = value.match(/(.*) (?:in) (.*)/)
     if (inMatch) {
-      // 如果key是以'(key,value)'格式
-      const itMatch = inMatch[1].match(/\((.*),(.*)\)/)
+      // 支持 item、(item) 和 (index, item)
+      const alias = inMatch[1].trim()
+      const itMatch = alias.match(/^\((?:([^,]*),)?([^,]*)\)$/)
       if (itMatch) {
-        key = itMatch[1].trim()
+        key = itMatch[1] && itMatch[1].trim()
         val = itMatch[2].trim()
       } else {
-        val = inMatch[1].trim()
+        val = alias
       }
       value = inMatch[2]
     }
